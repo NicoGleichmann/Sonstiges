@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Für Kim</title>
+<meta name="claude:search" content="Ein verschachteltes Rätsel-Geschenk im Browser: Schicht für Schicht arbeitet man sich nach innen, mit Schleife, Zahlenschloss, Fangspiel, Memory, Quiz und einem beschlagenen Fenster. In der Mitte wartet eine Einladung auf den Weihnachtsmarkt. Dunkler Winterabend mit Lichterkette und Schnee, wie eine Matroschka oder Box-in-Box.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, trocken-witzig, nicht kitschig – wie ein Zettel von jemandem, der sich Mühe gegeben hat
+   IDEA: eine Matroschka aus Schachteln – jede Schicht ein kleines Spiel, es geht immer weiter nach innen
+   PICTURE: ineinander liegende Schachteln, die sich Schicht für Schicht füllen; jedes Spiel ist selbst das Bild
+   COLOUR and TYPE: Tannengrün bei Nacht, Lichterketten-Gold, Glühwein-Rot; Fraunces + Figtree
+   LAYOUT: eine ruhige Spalte, max. 520px, oben die Schachtel-Anzeige, darunter die aktuelle Schicht */
+:root{color-scheme:dark;--bg:#0e1c17;--bg2:#15291f;--card:#1a3227;--ink:#f4ede1;--mute:#a7b6aa;--gold:#f2b95b;--red:#d4513a;--line:rgba(244,237,225,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1b3a2c 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.lights{position:fixed;top:0;left:0;right:0;height:34px;display:flex;justify-content:space-around;z-index:2;pointer-events:none}
+.lights::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:30px;border-bottom:1.5px solid rgba(0,0,0,.55);border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights i{width:9px;height:13px;border-radius:50% 50% 45% 45%;background:var(--gold);margin-top:12px;box-shadow:0 0 12px 3px rgba(242,185,91,.55);animation:glow 3.2s ease-in-out infinite}
+.lights i:nth-child(3n){background:#ffd99a;animation-delay:-1.1s}.lights i:nth-child(4n){background:#ff9e6b;animation-delay:-2.2s}
+@keyframes glow{50%{opacity:.55;box-shadow:0 0 6px 1px rgba(242,185,91,.3)}}
+main{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:54px 18px 40px;min-height:100%}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px;opacity:0;transition:opacity .4s}
+header.on{opacity:1}
+header svg{width:40px;height:40px;flex:none}
+header .lvl{font-size:14px;color:var(--mute)}
+header .lvl b{color:var(--ink);font-weight:600}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 10px}
+h1{font-size:clamp(36px,9vw,50px);font-weight:800}
+h2{font-size:clamp(28px,7vw,36px)}
+p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
+.scr{display:none;transform-origin:50% 40%}
+.scr.show{display:block;animation:inn .55s cubic-bezier(.2,.8,.2,1)}
+.scr.out{display:block;animation:outt .45s ease-in forwards}
+@keyframes inn{from{opacity:0;transform:scale(.72)}}
+@keyframes outt{to{opacity:0;transform:scale(1.5)}}
+.btn{appearance:none;border:0;font:600 17px/1 Figtree,sans-serif;color:#22140a;background:var(--gold);padding:15px 22px;min-height:50px;border-radius:14px;cursor:pointer;box-shadow:0 6px 0 #a8742a,0 10px 24px rgba(0,0,0,.35);transition:transform .12s,box-shadow .12s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #a8742a}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.wide{width:100%}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+/* intro */
+.nest{display:block;width:min(78vw,300px);margin:8px auto 22px;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
+.nest rect{fill:none;stroke:rgba(244,237,225,.22);stroke-width:2}
+.nest rect.done{stroke:var(--gold);fill:rgba(242,185,91,.06)}
+.nest rect.cur{stroke:var(--red);stroke-width:3}
+.nest .core{fill:var(--gold);opacity:.25}
+/* bow */
+.gift{display:block;width:min(72vw,260px);margin:4px auto 18px}
+.pull{position:relative;height:58px;border-radius:30px;background:var(--bg2);box-shadow:inset 0 0 0 1.5px var(--line);touch-action:none;user-select:none}
+.pull span{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;padding-left:40px}
+.knob{position:absolute;top:5px;left:5px;width:48px;height:48px;border-radius:50%;background:var(--red);box-shadow:0 4px 10px rgba(0,0,0,.4);cursor:grab;display:grid;place-items:center}
+.knob::after{content:"";width:14px;height:14px;border-right:3px solid #fff;border-top:3px solid #fff;transform:rotate(45deg) translate(-2px,2px)}
+/* lock */
+.dials{display:flex;justify-content:center;gap:8px;margin:18px 0 6px}
+.dial{display:flex;flex-direction:column;align-items:center;background:#0c1612;border-radius:14px;padding:4px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.dial button{appearance:none;border:0;background:none;color:var(--mute);width:56px;height:44px;font-size:22px;cursor:pointer}
+.dial output{font:800 40px/1 Fraunces,serif;color:var(--gold);width:56px;text-align:center;padding:4px 0}
+.clues{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.clues li{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:baseline;font-size:15px}
+.clues b{font-family:Fraunces,serif;color:var(--gold);font-size:15px;white-space:nowrap}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.msg{min-height:24px;font-size:15px;color:var(--gold);text-align:center;margin-top:8px}
+/* catch */
+.fig{position:relative;height:min(62vh,440px);border-radius:20px;overflow:hidden;background:linear-gradient(#10241c,#0b1612);box-shadow:inset 0 0 0 1px var(--line);touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{display:flex;justify-content:space-between;font-size:15px;margin:10px 2px 0;color:var(--mute)}
+.hud b{color:var(--ink);font-variant-numeric:tabular-nums}
+.cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:rgba(11,22,18,.72)}
+/* memory */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:14px;perspective:800px}
+@media(max-width:400px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mc{aspect-ratio:3/4;position:relative;border:0;padding:0;background:none;cursor:pointer;transform-style:preserve-3d;transition:transform .45s}
+.mc.up,.mc.ok{transform:rotateY(180deg)}
+.mc div{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center}
+.mc .b{background:repeating-linear-gradient(45deg,#7d2a1d 0 8px,#8f3324 8px 16px);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.mc .b::after{content:"";width:34%;aspect-ratio:1;border-radius:50%;border:2px solid var(--gold);opacity:.6}
+.mc .f{background:#f4ede1;transform:rotateY(180deg)}
+.mc .f svg{width:62%}
+.mc.ok .f{background:#ffe6b4}
+/* quiz */
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{appearance:none;text-align:left;font:600 16px/1.3 Figtree,sans-serif;color:var(--ink);background:var(--bg2);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;min-height:52px;cursor:pointer}
+.opt:hover{border-color:var(--gold)}
+.opt.pick{background:var(--gold);color:#22140a;border-color:var(--gold)}
+.qn{font-size:14px;color:var(--mute);margin-bottom:6px}
+/* window */
+.win{position:relative;border-radius:18px 18px 6px 6px;overflow:hidden;border:10px solid #5a3a22;box-shadow:inset 0 0 0 2px #2b1a0e,0 20px 40px rgba(0,0,0,.45);background:radial-gradient(circle at 50% 30%,#3a2a12,#120c06);touch-action:none}
+.win .q{padding:46px 26px 50px;text-align:center;min-height:300px;display:grid;place-content:center}
+.win .q h2{color:#ffe4b0;text-shadow:0 0 22px rgba(242,185,91,.5);font-size:clamp(26px,7vw,34px)}
+.win canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;transition:opacity 1s}
+.ans{display:grid;gap:10px;margin-top:18px;opacity:0;pointer-events:none;transition:opacity .6s}
+.ans.on{opacity:1;pointer-events:auto}
+/* note between layers */
+#note{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:20px;background:rgba(6,12,10,.7);backdrop-filter:blur(3px)}
+#note.on{display:grid}
+#note .card{max-width:420px;animation:inn .4s}
+.reply{background:#0c1612;border-radius:14px;padding:14px;font-size:15px;white-space:pre-wrap;border:1px dashed var(--line)}
+footer{text-align:center;margin-top:28px}
+footer button{appearance:none;background:none;border:0;color:var(--mute);font:14px Figtree,sans-serif;text-decoration:underline;cursor:pointer;padding:12px}
+@media(prefers-reduced-motion:reduce){.scr.show,.scr.out,#note .card{animation:none}.lights i{animation:none}.mc{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main>
+<header id="hd"><svg viewBox="0 0 120 120" class="nest" id="mini" style="margin:0;width:40px"></svg><div class="lvl" id="lvl"></div></header>
+
+<section class="scr" id="s-intro">
+  <svg viewBox="0 0 120 120" class="nest" id="big"></svg>
+  <h1>Für Kim.</h1>
+  <p>Da drin ist etwas. Und da drin ist noch etwas. Und da drin …</p>
+  <p class="mute">Sechs Schichten, eine Frage in der Mitte. Plan ein paar Minuten ein. Wer vorher aufgibt, zahlt den Glühwein – das ist hiermit offiziell.</p>
+  <div class="row"><button class="btn wide" id="start">Auspacken</button></div>
+</section>
+
+<section class="scr" id="s-bow">
+  <h2>Erst mal die Schleife.</h2>
+  <p class="mute">Zum Aufwärmen. Zieh das Band nach rechts – das schaffst du noch ohne Hilfe.</p>
+  <svg viewBox="0 0 200 170" class="gift" aria-hidden="true">
+    <g id="lid"><rect x="18" y="52" width="164" height="30" rx="4" fill="#b8402c"/><rect x="88" y="52" width="24" height="30" fill="#f2b95b"/>
+    <g id="bowg" style="transform-origin:100px 52px;transition:transform .15s"><path d="M100 52c-30-34-62-18-44-2 10 9 30 4 44 2z" fill="#f2b95b"/><path d="M100 52c30-34 62-18 44-2-10 9-30 4-44 2z" fill="#e9a640"/><circle cx="100" cy="51" r="8" fill="#ffd27e"/></g></g>
+    <rect x="26" y="82" width="148" height="80" rx="4" fill="#d4513a"/><rect x="88" y="82" width="24" height="80" fill="#f2b95b"/><rect x="26" y="82" width="148" height="7" fill="rgba(0,0,0,.18)"/>
+  </svg>
+  <div class="pull" id="pull"><span>Schleife aufziehen</span><div class="knob" id="knob" role="slider" aria-label="Schleife aufziehen" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+</section>
+
+<section class="scr" id="s-lock">
+  <h2>Abgeschlossen. Natürlich.</h2>
+  <p class="mute">Die Kombination hat vier Ziffern. Die Hinweise sind ziemlich adventlich.</p>
+  <div class="card">
+    <ol class="clues">
+      <li><b>1 + 2</b><span>So viele Türchen hat ein Adventskalender.</span></li>
+      <li><b>3</b><span>So viele Kerzen stehen auf dem Adventskranz.</span></li>
+      <li><b>4</b><span>So viele Leute braucht ein guter Weihnachtsmarktbesuch.</span></li>
+    </ol>
+    <div class="dials" id="dials"></div>
+    <button class="btn wide" id="open">Aufschließen</button>
+    <div class="msg" id="lockmsg"></div>
+  </div>
+</section>
+
+<section class="scr" id="s-catch">
+  <h2>Glühwein-Schicht.</h2>
+  <p class="mute">Fang 10 Tassen. Weich dem Schneematsch aus – der kostet dich eine. Ich will nur sehen, ob du am Stand was tragen kannst.</p>
+  <div class="fig" id="fig"><canvas id="cv"></canvas>
+    <div class="cover" id="cover"><div><p>Finger oder Maus links und rechts bewegen.</p><button class="btn" id="go">Los</button></div></div>
+  </div>
+  <div class="hud"><span>Tassen <b id="sc">0</b> / 10</span><span id="tip">vorsichtig, heiß</span></div>
+</section>
+
+<section class="scr" id="s-mem">
+  <h2>Memory, aber winterlich.</h2>
+  <p class="mute">Sechs Paare. Keine Zeitbegrenzung. Ich zähle nur heimlich mit – und ich bewerte.</p>
+  <div class="grid" id="grid"></div>
+  <div class="hud"><span>Züge <b id="mv">0</b></span><span>Paare <b id="pr">0</b> / 6</span></div>
+</section>
+
+<section class="scr" id="s-quiz">
+  <h2>Kurze Befragung.</h2>
+  <p class="mute">Vier Fragen. Es gibt keine falschen Antworten. Nur schlechte.</p>
+  <div class="card"><div class="qn" id="qn"></div><h2 id="qq" style="font-size:24px"></h2><div class="opts" id="qo"></div><div class="msg" id="qr"></div></div>
+</section>
+
+<section class="scr" id="s-win">
+  <h2>Die letzte Schicht.</h2>
+  <p class="mute">Das Fenster ist beschlagen. Wisch es frei. Keine Panik, ist nur eine Frage.</p>
+  <div class="win" id="win"><div class="q"><h2 id="question"></h2></div><canvas id="frost"></canvas></div>
+  <div class="ans" id="ans">
+    <button class="btn wide" data-a="yes">Ja, gerne</button>
+    <button class="btn wide ghost" data-a="round">Ja – aber die erste Runde zahlst du</button>
+    <button class="btn wide ghost" data-a="no">Dieses Wochenende klappt's leider nicht</button>
+  </div>
+</section>
+
+<section class="scr" id="s-done">
+  <h2 id="dh"></h2>
+  <p id="dp"></p>
+  <p class="mute small">Deine Antwort, schon fertig formuliert:</p>
+  <div class="reply" id="reply"></div>
+  <div class="row"><a class="btn" id="wa" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Per WhatsApp senden</a><button class="btn ghost" id="copy">Kopieren</button></div>
+  <p class="mute small" id="cpmsg" style="margin-top:10px"></p>
+</section>
+
+<footer><button id="reset">Von vorn anfangen</button></footer>
+</main>
+
+<div id="note"><div class="card"><h2 id="nh" style="font-size:26px"></h2><p id="np" class="mute"></p><button class="btn wide" id="nb">Weiter nach innen</button></div></div>
+
+<script>
+{
+// ---------- Anpassen ----------
+const NAME = 'Kim';
+const VON = '';        // dein Name für die Unterschrift, z. B. 'Nico' – leer = ohne
+const TELEFON = '';    // deine Nummer im Format 491701234567 – leer = sie wählt den Kontakt selbst
+// -------------------------------
+
+const $ = id => document.getElementById(id);
+const order = ['intro','bow','lock','catch','mem','quiz','win','done'];
+const KEY = 'kim-wm-v1';
+let st = {step:'intro', q:[]};
+try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e) {} };
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch(e) {} };
+
+$('question').textContent = NAME + ', wollen wir am Wochenende zusammen auf den Weihnachtsmarkt gehen?';
+
+function drawNest(svg, depth){
+  let h = '';
+  for (let i = 0; i < 7; i++) {
+    const o = 4 + i * 8, s = 112 - i * 16;
+    const c = i < depth - 1 ? 'done' : (i === depth - 1 ? 'cur' : '');
+    h += `<rect x="${o}" y="${o}" width="${s}" height="${s}" rx="${10 - i}" class="${c}"/>`;
+  }
+  h += `<circle cx="60" cy="60" r="${depth >= 7 ? 5 : 3}" class="core"${depth >= 7 ? ' style="opacity:1"' : ''}/>`;
+  svg.innerHTML = h;
+}
+
+let cur = null;
+function go(id, instant){
+  const depth = order.indexOf(id);
+  st.step = id; save();
+  drawNest($('big'), 0); drawNest($('mini'), Math.min(depth, 7));
+  $('hd').classList.toggle('on', depth > 0 && depth < 7);
+  $('lvl').innerHTML = `Schicht <b>${depth}</b> von 6`;
+  const next = $('s-' + id);
+  const show = () => { next.classList.add('show'); window.scrollTo(0, 0); (init[id] || (() => {}))(); };
+  if (cur && !instant) {
+    const old = cur; old.classList.remove('show'); old.classList.add('out');
+    setTimeout(() => { old.classList.remove('out'); show(); }, 430);
+  } else { if (cur) cur.classList.remove('show'); show(); }
+  cur = next;
+}
+
+function note(title, text, nextId){
+  $('nh').textContent = title; $('np').textContent = text;
+  $('note').classList.add('on'); buzz(40);
+  $('nb').onclick = () => { $('note').classList.remove('on'); go(nextId); };
+}
+
+const init = {};
+
+// ---------- Intro ----------
+$('start').onclick = () => go('bow');
+
+// ---------- Schleife ----------
+init.bow = () => {
+  const pull = $('pull'), knob = $('knob'); let drag = false, done = false, x0 = 0, p = 0;
+  const max = () => pull.clientWidth - 58;
+  const set = v => { p = Math.max(0, Math.min(1, v)); knob.style.left = (5 + p * max()) + 'px'; knob.setAttribute('aria-valuenow', Math.round(p * 100)); $('bowg').style.transform = `scale(${1 - p * .75}) rotate(${p * 25}deg)`; };
+  set(0);
+  const finish = () => {
+    done = true; set(1); buzz(30);
+    $('lid').style.transition = 'transform .8s cubic-bezier(.3,1.4,.5,1)';
+    $('lid').style.transform = 'translate(30px,-70px) rotate(14deg)';
+    setTimeout(() => note('Schicht 1: offen.', 'Läuft. Dachtest du, das war’s schon? In der Schachtel ist … noch eine Schachtel. Mit Schloss.', 'lock'), 900);
+  };
+  knob.onpointerdown = e => { if (done) return; drag = true; x0 = e.clientX - p * max(); knob.setPointerCapture(e.pointerId); };
+  knob.onpointermove = e => { if (drag) set((e.clientX - x0) / max()); };
+  knob.onpointerup = knob.onpointercancel = () => { if (!drag) return; drag = false; if (p > .9) finish(); else { knob.style.transition = 'left .3s'; set(0); setTimeout(() => knob.style.transition = '', 300); } };
+  knob.onkeydown = e => { if (done) return; if (e.key === 'ArrowRight') { set(p + .2); if (p > .9) finish(); } if (e.key === 'ArrowLeft') set(p - .2); };
+};
+
+// ---------- Schloss ----------
+init.lock = () => {
+  const d = [0,0,0,0]; let tries = 0;
+  const quips = ['Nope. Ich dachte, du bist schlauer.', 'Knapp daneben ist auch daneben.', 'Ich hab Zeit. Der Glühwein wird nur langsam kalt.', 'Tipp: Der letzte Hinweis ist eine Einladung, keine Mathematik.', 'Zweistellig, einstellig, einstellig. Ich glaub an dich. So halb.'];
+  $('dials').innerHTML = d.map((_, i) => `<div class="dial"><button data-i="${i}" data-d="1" aria-label="Ziffer ${i+1} hoch">▲</button><output id="d${i}">0</output><button data-i="${i}" data-d="-1" aria-label="Ziffer ${i+1} runter">▼</button></div>`).join('');
+  $('dials').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; d[i] = (d[i] + +b.dataset.d + 10) % 10; $('d' + i).textContent = d[i]; buzz(8); };
+  $('open').onclick = () => {
+    if (d.join('') === '2442') { buzz([30,40,30]); note('Schicht 2: geknackt.', `24 Türchen, 4 Kerzen, 2 Leute. Die letzte Zahl war übrigens kein Zufall.${tries > 2 ? ' Und ja, ich hab die Versuche gezählt.' : ''}`, 'catch'); return; }
+    const c = $('s-lock').querySelector('.card'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); buzz(120);
+    $('lockmsg').textContent = quips[Math.min(tries++, quips.length - 1)];
+  };
+};
+
+// ---------- Fangspiel ----------
+init.catch = () => {
+  const fig = $('fig'), cv = $('cv'), ctx = cv.getContext('2d');
+  let W, H, dpr, tray, items = [], score = 0, run = false, last = 0, spawn = 0, raf;
+  const size = () => { dpr = devicePixelRatio || 1; W = fig.clientWidth; H = fig.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size(); tray = W / 2;
+  const ro = new ResizeObserver(size); ro.observe(fig);
+  const move = e => { const r = fig.getBoundingClientRect(); tray = Math.max(40, Math.min(W - 40, e.clientX - r.left)); };
+  fig.onpointerdown = move; fig.onpointermove = move;
+  const mug = (x, y) => {
+    ctx.fillStyle = '#d4513a'; ctx.beginPath(); ctx.roundRect(x - 13, y - 14, 26, 28, [3,3,8,8]); ctx.fill();
+    ctx.strokeStyle = '#d4513a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x + 14, y, 7, -1.3, 1.3); ctx.stroke();
+    ctx.fillStyle = '#f4ede1'; ctx.fillRect(x - 13, y - 6, 26, 5);
+    ctx.strokeStyle = 'rgba(244,237,225,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 4, y - 18); ctx.quadraticCurveTo(x - 9, y - 24, x - 4, y - 30); ctx.moveTo(x + 5, y - 18); ctx.quadraticCurveTo(x, y - 24, x + 5, y - 30); ctx.stroke();
+  };
+  const slush = (x, y) => {
+    ctx.fillStyle = '#8fa39a'; ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.arc(x - 10, y + 5, 9, 0, 7); ctx.arc(x + 11, y + 4, 10, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5f7369'; ctx.beginPath(); ctx.arc(x + 3, y + 4, 4, 0, 7); ctx.arc(x - 6, y - 2, 3, 0, 7); ctx.fill();
+  };
+  const frame = t => {
+    const dt = Math.min(50, t - (last || t)); last = t;
+    ctx.clearRect(0, 0, W, H);
+    // Stand im Hintergrund
+    ctx.fillStyle = 'rgba(242,185,91,.08)'; ctx.fillRect(0, H - 34, W, 34);
+    spawn -= dt;
+    if (spawn <= 0) { items.push({x: 24 + Math.random() * (W - 48), y: -30, v: .11 + Math.random() * .07 + score * .007, bad: Math.random() < .3}); spawn = 620 - score * 18; }
+    for (const it of items) { it.y += it.v * dt; (it.bad ? slush : mug)(it.x, it.y); }
+    const ty = H - 26;
+    items = items.filter(it => {
+      if (it.y > ty - 18 && it.y < ty + 6 && Math.abs(it.x - tray) < 46) {
+        if (it.bad) { score = Math.max(0, score - 1); $('tip').textContent = 'Matsch! −1'; buzz(80); }
+        else { score++; $('tip').textContent = ['prost', 'zack', 'heiß!', 'sauber', 'nicht verschütten'][score % 5]; buzz(15); }
+        $('sc').textContent = score; return false;
+      }
+      return it.y < H + 30;
+    });
+    // Tablett
+    ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.roundRect(tray - 44, ty, 88, 10, 5); ctx.fill();
+    ctx.fillStyle = '#b07a4a'; ctx.fillRect(tray - 40, ty, 80, 3);
+    if (score >= 10) { run = false; ro.disconnect(); note('Schicht 3: zehn Tassen.', 'Zehn Tassen. Du bist hiermit offiziell fürs Tragen zuständig.', 'mem'); return; }
+    if (run) raf = requestAnimationFrame(frame);
+  };
+  $('go').onclick = () => { $('cover').style.display = 'none'; run = true; last = 0; raf = requestAnimationFrame(frame); };
+};
+
+// ---------- Memory ----------
+const ICONS = {
+  tasse:'<rect x="10" y="14" width="22" height="24" rx="4" fill="#d4513a"/><path d="M32 20h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#d4513a" stroke-width="3"/><path d="M16 10c-2-3 2-4 0-7M24 10c-2-3 2-4 0-7" stroke="#a7b6aa" stroke-width="2" fill="none"/>',
+  stern:'<path d="M24 5l5.6 11.8 12.9 1.6-9.5 8.9 2.4 12.8L24 33.8 12.6 40l2.4-12.8-9.5-8.9 12.9-1.6z" fill="#f2b95b"/>',
+  baum:'<path d="M24 4l12 16h-6l10 13H8l10-13h-6z" fill="#2f6b4b"/><rect x="21" y="33" width="6" height="8" fill="#7a4a2a"/>',
+  kerze:'<rect x="17" y="20" width="14" height="22" rx="2" fill="#d4513a"/><path d="M24 6c5 6 4 11 0 12-4-1-5-6 0-12z" fill="#f2b95b"/><rect x="23" y="17" width="2" height="4" fill="#333"/>',
+  flocke:'<g stroke="#5b8fb0" stroke-width="3" stroke-linecap="round"><path d="M24 5v38M7.5 14.5l33 19M7.5 33.5l33-19"/><path d="M19 9l5 5 5-5M19 39l5-5 5 5"/></g>',
+  rad:'<circle cx="24" cy="21" r="15" fill="none" stroke="#2f6b4b" stroke-width="3"/><g stroke="#2f6b4b" stroke-width="2"><path d="M24 6v30M9 21h30M13.4 10.4l21.2 21.2M34.6 10.4L13.4 31.6"/></g><path d="M24 21l-9 22h18z" fill="none" stroke="#7a4a2a" stroke-width="3"/><circle cx="24" cy="21" r="3" fill="#d4513a"/>'
+};
+init.mem = () => {
+  const keys = Object.keys(ICONS), deck = [...keys, ...keys].sort(() => Math.random() - .5);
+  let open = [], lock = false, moves = 0, pairs = 0;
+  $('grid').innerHTML = deck.map((k, i) => `<button class="mc" data-k="${k}" aria-label="Karte ${i+1}"><div class="b"></div><div class="f"><svg viewBox="0 0 48 48">${ICONS[k]}</svg></div></button>`).join('');
+  $('grid').onclick = e => {
+    const c = e.target.closest('.mc'); if (!c || lock || c.classList.contains('up') || c.classList.contains('ok')) return;
+    c.classList.add('up'); open.push(c); buzz(8);
+    if (open.length < 2) return;
+    moves++; $('mv').textContent = moves; lock = true;
+    const [a, b] = open;
+    if (a.dataset.k === b.dataset.k) {
+      setTimeout(() => { a.classList.add('ok'); b.classList.add('ok'); open = []; lock = false; pairs++; $('pr').textContent = pairs;
+        if (pairs === 6) setTimeout(() => note('Schicht 4: alle Paare.', moves <= 10 ? `${moves} Züge. Verdächtig gut. Hast du geschummelt?` : moves <= 16 ? `${moves} Züge. Solide. Ich hätte weniger gebraucht, aber okay.` : `${moves} Züge. Wir reden nicht drüber. Ich vergess das aber auch nicht.`, 'quiz'), 500);
+      }, 350);
+    } else setTimeout(() => { a.classList.remove('up'); b.classList.remove('up'); open = []; lock = false; }, 850);
+  };
+};
+
+// ---------- Quiz ----------
+const QUIZ = [
+  {q:'Glühwein oder Kinderpunsch?', o:[['Glühwein','Klassiker. Respekt.'],['Kinderpunsch','Vernünftig. Notiert.'],['Heiße Schokolade','Mit Sahne, nehme ich an.'],['Erst das eine, dann das andere','Das ist die richtige Antwort.']]},
+  {q:'Gebrannte Mandeln: teilen?', o:[['Klar','Sehr gut, das wird wichtig.'],['Kommt auf die Größe der Tüte an','Diplomatisch.'],['Nein. Niemals.','Okay. Ich kauf zwei Tüten. Und behalt beide.']]},
+  {q:'Wer von uns beiden ist witziger?', o:[['Ich','Mutig. Das klären wir vor Ort.'],['Du','Endlich sagt\'s mal jemand.'],['Klären wir auf dem Weihnachtsmarkt','Ich merk schon, du willst eine Revanche.']]},
+  {q:'Rein hypothetisch: Samstag oder Sonntag?', o:[['Samstag','Interessant. Merk ich mir.'],['Sonntag','Interessant. Merk ich mir.'],['Egal, Hauptsache abends, wenn die Lichter an sind','Gute Antwort. Merk ich mir.']]}
+];
+init.quiz = () => {
+  let i = 0; st.q = [];
+  const show = () => {
+    const Q = QUIZ[i]; $('qn').textContent = `Frage ${i + 1} von ${QUIZ.length}`; $('qq').textContent = Q.q; $('qr').textContent = '';
+    $('qo').innerHTML = Q.o.map((o, j) => `<button class="opt" data-j="${j}">${o[0]}</button>`).join('');
+  };
+  $('qo').onclick = e => {
+    const b = e.target.closest('.opt'); if (!b || $('qo').dataset.busy) return;
+    const o = QUIZ[i].o[+b.dataset.j]; b.classList.add('pick'); $('qr').textContent = o[1]; st.q[i] = o[0]; save(); buzz(15);
+    $('qo').dataset.busy = 1;
+    setTimeout(() => { delete $('qo').dataset.busy; i++; if (i < QUIZ.length) show(); else note('Schicht 5: Befragung beendet.', 'Deine Antworten sind gespeichert und werden gegen dich verwendet. Jetzt nur noch eine Schicht.', 'win'); }, 1300);
+  };
+  show();
+};
+
+// ---------- Fenster ----------
+init.win = () => {
+  const box = $('win'), cv = $('frost'), ctx = cv.getContext('2d'); let W, H, done = false, n = 0;
+  $('ans').classList.remove('on'); cv.style.opacity = 1;
+  const paint = () => {
+    const dpr = devicePixelRatio || 1; W = box.clientWidth; H = box.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#dfe8e6'); g.addColorStop(1, '#b9cbc6');
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) { ctx.fillStyle = `rgba(255,255,255,${Math.random() * .5})`; ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+    ctx.fillStyle = 'rgba(60,80,75,.55)'; ctx.font = '600 15px Figtree,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('hier wischen', W / 2, H - 22);
+  };
+  paint();
+  let prev = null;
+  const wipe = e => {
+    if (done) return;
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    ctx.globalCompositeOperation = 'destination-out'; ctx.lineCap = 'round'; ctx.lineWidth = 46;
+    ctx.beginPath(); ctx.moveTo(prev ? prev.x : x, prev ? prev.y : y); ctx.lineTo(x, y); ctx.stroke(); prev = {x, y};
+    if (++n % 12 === 0) check();
+  };
+  const check = () => {
+    const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let clear = 0, tot = 0;
+    for (let i = 3; i < d.length; i += 4 * 97) { tot++; if (d[i] < 40) clear++; }
+    if (clear / tot > .5) { done = true; cv.style.opacity = 0; buzz([20,60,20]); setTimeout(() => { cv.style.display = 'none'; $('ans').classList.add('on'); }, 900); }
+  };
+  cv.style.display = '';
+  cv.onpointerdown = e => { prev = null; cv.setPointerCapture(e.pointerId); wipe(e); };
+  cv.onpointermove = e => { if (e.buttons || e.pointerType === 'touch') wipe(e); };
+  cv.onpointerup = () => { prev = null; check(); };
+};
+$('ans').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.a = b.dataset.a; save(); go('done'); };
+
+// ---------- Ende ----------
+init.done = () => {
+  const [drink, , , day] = st.q || [];
+  const dayTxt = day === 'Samstag' ? 'Samstag passt mir gut' : day === 'Sonntag' ? 'Sonntag passt mir gut' : 'Hauptsache abends, wenn die Lichter an sind';
+  const drinkTxt = drink ? `, ich nehm ${drink === 'Erst das eine, dann das andere' ? 'erst das eine, dann das andere' : drink}` : '';
+  const sig = VON ? ` ${VON}` : '';
+  let h, p, msg;
+  if (st.a === 'no') {
+    h = 'Kein Problem.'; p = 'Ehrlich. Sechs Schichten für ein Nein wären zwar bitter, aber dann schlag einfach einen anderen Tag vor – der Weihnachtsmarkt läuft ja noch.';
+    msg = `Alle 6 Schichten geknackt 😄 Dieses Wochenende klappt's bei mir leider nicht – aber wie wär's mit …?`;
+  } else {
+    h = 'Sehr gut.'; p = st.a === 'round' ? 'Deal. Die erste Runde geht auf mich. Die zweite verhandeln wir vor Ort.' : 'Wusste ich\'s doch. Ich freu mich.';
+    msg = `Alle 6 Schichten geknackt 😄 ${st.a === 'round' ? 'Ja – aber die erste Runde zahlst du!' : 'Ja, gerne!'} ${dayTxt}${drinkTxt}.`;
+  }
+  if (VON) p += ' –' + sig;
+  $('dh').textContent = h; $('dp').textContent = p; $('reply').textContent = msg;
+  $('wa').href = (TELEFON ? `https://wa.me/${TELEFON}` : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(msg); $('cpmsg').textContent = 'Kopiert.'; } catch (e) { $('cpmsg').textContent = 'Kopieren ging nicht – einfach den Text oben markieren.'; } };
+};
+
+$('reset').onclick = () => { st = {step:'intro', q:[]}; save(); location.reload(); };
+
+// ---------- Schnee ----------
+{
+  const c = $('snow'), x = c.getContext('2d'); let f = [];
+  const rs = () => { c.width = innerWidth; c.height = innerHeight; f = Array.from({length: Math.round(innerWidth / 14)}, () => ({x: Math.random() * c.width, y: Math.random() * c.height, r: .6 + Math.random() * 2, v: .2 + Math.random() * .6, s: Math.random() * 6})); };
+  rs(); addEventListener('resize', rs);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick = () => { x.clearRect(0, 0, c.width, c.height); x.fillStyle = 'rgba(255,255,255,.55)';
+    for (const p of f) { if (!still) { p.y += p.v; p.s += .01; p.x += Math.sin(p.s) * .3; if (p.y > c.height) { p.y = -4; p.x = Math.random() * c.width; } } x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); }
+    if (!still) requestAnimationFrame(tick); };
+  tick();
+}
+
+drawNest($('big'), 0);
+go(order.includes(st.step) ? st.step : 'intro', true);
+}
+</script>
+</body>
+</html>
